@@ -23,33 +23,33 @@ Effective GB/s below is the algorithmic lower bound (minimum bytes moved divided
 
 ### FP32, large benchmark
 
-| Kernel | Time (ms) | Est. eff. GB/s | % of cuBLAS |
-|---|---:|---:|---:|
-| thread_per_row (naive) | 4.4255 | 60.67 | 22.6% |
-| block_per_row (shared-mem reduction) | 1.0680 | 251.40 | 93.8% |
-| block_per_row_shfl (warp-shuffle) | 1.0749 | 249.80 | 93.2% |
-| block_per_row_float4 | 0.9764 | 274.99 | ~parity |
-| float4_unroll4 | 0.9996 | 268.62 | ~parity |
-| two_rows_per_block | 1.0166 | 264.12 | 98.5% |
-| cuBLAS (reference) | 1.0016 | 268.08 | 100% |
+| Kernel                               | Time (ms) | Est. eff. GB/s | % of cuBLAS |
+| ------------------------------------ | --------: | -------------: | ----------: |
+| thread_per_row (naive)               |    5.0077 |          53.62 |       20.0% |
+| block_per_row (shared-mem reduction) |    1.0720 |         250.48 |       93.4% |
+| block_per_row_shfl (warp-shuffle)    |    1.1544 |         232.59 |       86.7% |
+| block_per_row_float4                 |    0.9758 |         275.17 |      parity |
+| float4_unroll4                       |    1.0001 |         268.46 |      parity |
+| two_rows_per_block                   |    1.0174 |         263.91 |       98.4% |
+| cuBLAS (reference)                   |    1.0014 |         268.13 |        100% |
 
-The best custom kernel reaches parity with cuBLAS (within run-to-run noise) at roughly 86% of the T4's ~320 GB/s spec peak. The dominant gain is the naive-to-coalesced step; vectorized loads add a few more percent.
+The best custom kernel reaches parity with cuBLAS (within run-to-run noise) at roughly 86% of the T4's approx. 320 GB/s spec peak. The dominant gain is the naive-to-coalesced step; vectorized loads add a few more percent.
 
 ### FP16, large benchmark
 
-| Kernel | Time (ms) | Est. eff. GB/s |
-|---|---:|---:|
-| fp16_vec8 | 0.4808 | 279.25 |
-| cuBLAS FP16 (reference) | 0.5154 | 260.48 |
+| Kernel                  | Time (ms) | Est. eff. GB/s |
+| ----------------------- | --------: | -------------: |
+| fp16_vec8               |    0.4807 |         279.30 |
+| cuBLAS FP16 (reference) |    0.5297 |         253.47 |
 
 FP16 runs in roughly half the FP32 time, which is the expected result for a bandwidth-bound workload: the same DRAM rate moves half the bytes.
 
 ### Nsight Compute (best kernels)
 
-| Kernel | DRAM throughput | SM throughput | Kernel time |
-|---|---:|---:|---:|
-| gemv_block_per_row_float4 (FP32) | 96.70% | 13.60% | 987.87 µs |
-| gemv_fp16_vec8 (FP16) | 95.27% | 32.66% | 493.47 µs |
+| Kernel                           | DRAM throughput | SM throughput | Kernel time |
+| -------------------------------- | --------------: | ------------: | ----------: |
+| gemv_block_per_row_float4 (FP32) |          96.71% |        13.59% |   988.29 us |
+| gemv_fp16_vec8 (FP16)            |          95.28% |        32.65% |   493.15 us |
 
 Both kernels sit near the DRAM roof with low SM utilization, which is the signature of a memory-bound kernel: the bottleneck is streaming weights from GPU memory, not floating-point throughput. Profiler kernel times match the CUDA-event times, confirming the benchmark measured the kernel itself rather than launch or synchronization overhead.
 
@@ -59,4 +59,4 @@ The notebook runs on Google Colab (T4 or any NVIDIA GPU) or any local machine wi
 
 ## Limitations
 
-This was run on a Tesla T4 (~320 GB/s), which is very different from datacenter inference targets like MI300X (~5.3 TB/s HBM3) or H200 (~4.8 TB/s HBM3e). The methodology transfers (coalescing, vectorized loads, warp-level reductions, roofline reasoning, profiler-confirmed MBU), but the absolute numbers do not. On Hopper or CDNA the optimal vector width and grid would need retuning, and an AMD port would move to HIP with 64-wide wavefronts, changing the warp-shuffle reduction. The project also isolates a single GEMV rather than a fused decode pass, and uses a square 8192×8192 shape rather than real decoder projection sizes. These are stated in full in the notebook's limitations section.
+This was run on a Tesla T4 (approx. 320 GB/s), which is very different from datacenter inference targets like MI300X (approx. 5.3 TB/s HBM3) or H200 (approx. 4.8 TB/s HBM3e). The methodology transfers (coalescing, vectorized loads, warp-level reductions, roofline reasoning, profiler-confirmed MBU), but the absolute numbers do not. On Hopper or CDNA the optimal vector width and grid would need retuning, and an AMD port would move to HIP with 64-wide wavefronts, changing the warp-shuffle reduction. The project also isolates a single GEMV rather than a fused decode pass, and uses a square 8192x8192 shape rather than real decoder projection sizes. These are stated in full in the notebook's limitations section.
